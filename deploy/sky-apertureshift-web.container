@@ -1,0 +1,23 @@
+[Unit]
+Description=Night Sky Viewer - sky.apertureshift.com static site (nginx, rootless podman)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/nginx:alpine
+ContainerName=sky-apertureshift-web
+# UNVERIFIED PORT: 3007 is a pattern candidate only (apertureshift-web
+# took 3002, a second site took 3006 - both per record, 2026-12-01).
+# Step 0 of the deploy re-prepass on awsbox must run `ss -ltn` and
+# confirm 3007 free before this unit is installed; if it is taken,
+# change the port here, in deploy-remote.sh, and in the HTTPS vhost
+# in the same commit.
+PublishPort=127.0.0.1:3007:80
+Volume=/home/wbic16/sky-apertureshift-deploy/site:/usr/share/nginx/html:ro
+Volume=/home/wbic16/sky-apertureshift-deploy/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

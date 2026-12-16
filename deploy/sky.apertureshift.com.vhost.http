@@ -1,0 +1,19 @@
+# sky.apertureshift.com - host nginx vhost, HTTP BOOTSTRAP version.
+# Installed FIRST by deploy/sudo-install.sh: it exists only so the
+# Let's Encrypt ACME HTTP-01 challenge can be served for
+# sky.apertureshift.com. Everything else answers 404 until the HTTPS
+# vhost (sky.apertureshift.com.vhost) replaces this file after the
+# certificate is issued. The ACME docroot /sites/web/sky.apertureshift.com
+# is created by the sudo block and is never web content.
+server {
+    listen 80;
+    server_name sky.apertureshift.com;
+
+    location /.well-known/acme-challenge/ {
+        root /sites/web/sky.apertureshift.com;
+    }
+
+    location / {
+        return 404;
+    }
+}
