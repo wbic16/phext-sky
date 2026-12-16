@@ -14,12 +14,12 @@ together. Copyright (c) 2026 Phext, Inc.
   a **rootless podman** container `sky-apertureshift-web`
   (nginx:alpine) serves `~/sky-apertureshift-deploy/site/` on a
   loopback port, managed by a systemd **--user** quadlet unit.
-- **Loopback port — UNVERIFIED:** the quadlet, `deploy-remote.sh`, and
-  the HTTPS vhost all say **3007**, chosen BY PATTERN ONLY (3002 and
-  3006 are taken per the 2026-12-01 record). Step 0 of the deploy
-  re-prepass on awsbox MUST run `ss -ltn` and confirm 3007 free before
-  anything installs. If it is taken, pick the live free port and
-  update all three files in one commit, then push, before deploying.
+- **Loopback port — VERIFIED:** the quadlet, `deploy-remote.sh`, and
+  the HTTPS vhost all say **3007**. Step 0 of the deploy re-prepass
+  ran `ss -ltn` on awsbox and confirmed 3007 free (EE 4903); it has
+  been in service for `sky-apertureshift-web` since EE 4904
+  (CONTAINER_OK on 3007). If a future change ever moves it, update
+  all three files in one commit, then push, before deploying.
 - **Host nginx** keeps TLS and proxies sky.apertureshift.com to the
   loopback port once Will's sudo block installs the vhosts. The
   apertureshift.com vhost, container, and docroot are never touched.
@@ -42,8 +42,13 @@ This deploy does not run on a repo push. It runs only after:
 
 ## Routine deploy (no sudo, after the gate)
 
-    ./deploy.sh                    # from the Muse VM (nested hop via aletheia-core)
-    DEPLOY_HOP=direct ./deploy.sh  # from aletheia-core itself
+    ./deploy.sh                    # from the Muse VM (hop via lighthouse-omen)
+    DEPLOY_HOP=direct ./deploy.sh  # from lighthouse-omen itself
+
+Deploy route of record: hatch -> lighthouse-omen -> awsbox, one
+tailnet hop on the box leg. Every ranch node reaches awsbox in one
+hop; the gate is key authorization, and lighthouse-omen's key is
+accepted on awsbox (verified EE 4903). The hub is not the route.
 
 It verifies the checkout (exo, clean, HEAD == origin/exo, index.html
 matches `manifest.sha256`), stages to the box, verifies the manifest

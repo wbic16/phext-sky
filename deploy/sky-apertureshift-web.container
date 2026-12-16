@@ -6,10 +6,9 @@ Wants=network-online.target
 [Container]
 Image=docker.io/library/nginx:alpine
 ContainerName=sky-apertureshift-web
-# UNVERIFIED PORT: 3007 is a pattern candidate only (apertureshift-web
-# took 3002, a second site took 3006 - both per record, 2026-12-01).
-# Step 0 of the deploy re-prepass on awsbox must run `ss -ltn` and
-# confirm 3007 free before this unit is installed; if it is taken,
+# VERIFIED PORT: 3007 was confirmed free by step 0 of the deploy
+# re-prepass (`ss -ltn` on awsbox, EE 4903) and has been in service
+# for this unit since EE 4904. If a future change ever moves it,
 # change the port here, in deploy-remote.sh, and in the HTTPS vhost
 # in the same commit.
 PublishPort=127.0.0.1:3007:80

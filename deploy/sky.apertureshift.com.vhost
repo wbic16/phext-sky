@@ -3,10 +3,10 @@
 # sky.apertureshift.com certificate. The 443 block proxies to the
 # rootless podman container sky-apertureshift-web on 127.0.0.1:3007.
 #
-# UNVERIFIED PORT: 3007 is a pattern candidate only. Step 0 of the
-# deploy re-prepass on awsbox must confirm it free with `ss -ltn`
-# before install; if it is taken, update the port here, in the
-# quadlet, and in deploy-remote.sh in the same commit.
+# VERIFIED PORT: 3007 was confirmed free by step 0 of the deploy
+# re-prepass (`ss -ltn` on awsbox, EE 4903) and has been in service
+# since EE 4904. If a future change ever moves it, update the port
+# here, in the quadlet, and in deploy-remote.sh in the same commit.
 #
 # apertureshift.com's vhost, container, and docroot are NOT touched
 # by anything in this repo.

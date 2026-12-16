@@ -7,10 +7,10 @@
 # against the staged bytes. Never touches host nginx, the apertureshift.com
 # docroot or container, or any other tenant.
 #
-# UNVERIFIED PORT: PORT=3007 below is a pattern candidate only. Step 0 of
-# the deploy re-prepass must confirm it free with `ss -ltn` on the box
-# before this script runs; if it is taken, change the port here, in the
-# quadlet, and in the HTTPS vhost in the same repo commit first.
+# VERIFIED PORT: PORT=3007 below was confirmed free by step 0 (`ss -ltn`,
+# EE 4903) and has been in service for sky-apertureshift-web since
+# EE 4904. If a future change ever moves it, change the port here, in
+# the quadlet, and in the HTTPS vhost in the same repo commit first.
 set -euo pipefail
 
 STAGE="${HOME}/sky-apertureshift-deploy"

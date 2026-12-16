@@ -14,10 +14,14 @@ One site = one repo; a sky redeploy never moves the root site's bytes.
   artifact export, never hand-edit it. Any new export must update
   `manifest.sha256` in the same commit, and the remote tree is verified
   against the export hash before the Alex gate packet is written.
-- The loopback port in deploy/ (3007) is UNVERIFIED — a pattern
-  candidate only. Step 0 of the deploy re-prepass on awsbox
-  (`ss -ltn`) must confirm it free before anything installs; if it is
-  taken, pick the live free port and update deploy/ in a new commit.
+- The loopback port in deploy/ (3007) is VERIFIED — step 0 of the
+  deploy re-prepass on awsbox (`ss -ltn`) confirmed it free (EE 4903)
+  and it has been in service for sky-apertureshift-web since EE 4904.
+  If a future change ever moves it, update deploy/ in a new commit.
+- Deploy route of record: hatch -> lighthouse-omen -> awsbox (one
+  tailnet hop on the box leg; key authorization is the gate and
+  lighthouse-omen's key is accepted on awsbox). The hub is not the
+  route.
 
 ## Validation
 Open `index.html` in a browser; the all-sky map must render and a lens
