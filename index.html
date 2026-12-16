@@ -79,6 +79,25 @@
   .dot{display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:1px; margin-right:5px}
   .dot.g{background:var(--amber-bright)} .dot.c{background:var(--cyan-bright)} .dot.r{background:var(--rose-bright)}
 
+  /* ---------- with / without lensing comparison ---------- */
+  .cmp-panel{background:var(--sky-bg); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-top:16px}
+  .cmp-stage{position:relative}
+  #cmp{display:block; width:100%; height:auto; cursor:ew-resize; touch-action:none}
+  .cmp-tag{position:absolute; top:10px; font-family:"IBM Plex Mono",monospace; font-size:.7rem; letter-spacing:.07em; padding:4px 9px; border-radius:6px; background:rgba(5,8,15,.74); color:#dbe6f7; pointer-events:none; transition:opacity .15s; white-space:nowrap}
+  .cmp-tag.l{left:10px}
+  .cmp-tag.r{right:10px; color:var(--amber-bright)}
+  .cmp-foot{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; padding:10px 12px; background:#0a101d; border-top:1px solid #1d2942}
+  .cmp-presets{display:flex; gap:6px; flex-wrap:wrap}
+  .cmp-presets button{
+    background:#141f36; color:#dbe6f7; border:1px solid #2a3a5c; border-radius:8px;
+    padding:0 12px; font-size:.82rem; cursor:pointer; font-family:"IBM Plex Sans",sans-serif;
+  }
+  .cmp-presets button:hover{background:#1d2c4c}
+  .cmp-presets button[aria-pressed="true"]{background:#dbe6f7; color:#0a101d; border-color:#dbe6f7}
+  .cmp-strength{display:flex; align-items:center; gap:10px; color:#aebdd6; font-size:.85rem; flex:1 1 250px}
+  .cmp-strength output{font-family:"IBM Plex Mono",monospace; color:#dbe6f7; white-space:nowrap}
+  .cmp-strength input{flex:1; accent-color:var(--amber-bright)}
+
   /* side panel */
   .side{display:flex; flex-direction:column; gap:18px}
   .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px}
@@ -181,7 +200,8 @@
     lens ground by gravity itself. Each of those images is the same light field sampled along a different
     path. This viewer plots the real <strong>LensCat catalog of gravitational lenses</strong>, lets you
     filter and inspect every confirmed system, and includes a working lens simulator so you can feel how
-    alignment turns a galaxy into a telescope.</p>
+    alignment turns a galaxy into a telescope — plus a split view that slides between the same patch of
+    sky with the lens removed and with it in place.</p>
     <div class="stats" role="list">
       <div class="stat" role="listitem"><b>32,838</b><span>lens systems in LensCat</span></div>
       <div class="stat" role="listitem"><b>2,309</b><span>graded “confident” — plotted in full below</span></div>
@@ -257,6 +277,38 @@
       </div>
     </div>
   </div>
+
+  <section class="block" style="padding-top:26px">
+    <h2>The same sky, with and without the lens</h2>
+    <p>This is what every catalog entry above means in practice. One simulated patch of sky — the same
+    stars and background galaxies on both sides of the divider. On the left, the field as it would look
+    with no foreground mass in the way. On the right, the same light ray-traced through a foreground
+    galaxy’s gravity first: images split and stretch into arcs, one galaxy aligned behind the lens wraps
+    into an Einstein ring, and faint galaxies the plain view barely registers are magnified into
+    visibility. Drag the divider — or use the buttons — to compare the two skies.</p>
+    <div class="cmp-panel">
+      <div class="cmp-stage">
+        <canvas id="cmp" width="560" height="280" tabindex="0"
+          aria-label="Comparison view of one sky field with and without gravitational lensing. Drag the divider, or focus here and use the left and right arrow keys, to change how much of each view is shown."></canvas>
+        <span class="cmp-tag l" id="cmpTagL">WITHOUT LENSING</span>
+        <span class="cmp-tag r" id="cmpTagR">WITH LENSING</span>
+      </div>
+      <div class="cmp-foot">
+        <div class="cmp-presets" role="group" aria-label="Comparison view presets">
+          <button id="cmpPlainBtn" aria-pressed="false">Without</button>
+          <button id="cmpSplitBtn" aria-pressed="true">Split</button>
+          <button id="cmpLensBtn" aria-pressed="false">With lens</button>
+        </div>
+        <label class="cmp-strength" for="cmpTheta">Lens strength <output id="cmpThetaOut"></output>
+          <input type="range" id="cmpTheta" min="0" max="85" value="54" />
+        </label>
+      </div>
+    </div>
+    <p class="hint">Simulated field, ray-traced with the same singular-isothermal lens model as the
+    Light-Field Lab below. The amber galaxy at the centre is the foreground lens itself — it sits in
+    front of the field and appears in both views; everything behind it is what the lensing changes.
+    Raise the lens strength and the ring and arcs grow; at zero, the two views are identical.</p>
+  </section>
 
   <section class="block">
     <h2>Lenses worth the trip</h2>
@@ -791,12 +843,152 @@ function renderSim(){
   document.getElementById(id).addEventListener("input", renderSim);
 });
 
+/* ---------- the same field, with and without the lens ---------- */
+var CMP_W = 560, CMP_H = 280;
+var cmp = document.getElementById("cmp");
+var cmpCtx = cmp.getContext("2d");
+var cmpPlain = document.createElement("canvas"); cmpPlain.width = CMP_W; cmpPlain.height = CMP_H;
+var cmpLens = document.createElement("canvas"); cmpLens.width = CMP_W; cmpLens.height = CMP_H;
+var cmpSplit = 0.5;
+var CMP_CX = CMP_W/2, CMP_CY = CMP_H/2;
+/* one fixed simulated field: stars + background galaxies, defined in the source plane.
+   Both views render this same field; the lensed view samples it through the lens equation. */
+var cmpSrc = [];
+(function(){
+  var s = 987654321;
+  function rnd(){ s = (s*1103515245 + 12345) % 2147483648; return s/2147483648; }
+  var i;
+  for (i=0;i<170;i++){ /* stars */
+    cmpSrc.push({ x:rnd()*CMP_W, y:rnd()*CMP_H, rx:0.9+rnd()*0.7, ry:0.9+rnd()*0.7, rot:0,
+      cr:200+rnd()*55, cg:210+rnd()*45, cb:255, peak:0.5+rnd()*0.5, rad:5 });
+  }
+  var hues = [[255,214,160],[190,205,255],[255,235,210],[170,220,255],[255,200,170]];
+  for (i=0;i<30;i++){ /* background galaxies, kept clear of the lens centre */
+    var h = hues[i % hues.length];
+    var gx = rnd()*CMP_W, gy = rnd()*CMP_H;
+    if (Math.abs(gx-CMP_CX) < 100 && Math.abs(gy-CMP_CY) < 85) gx = (gx + 180) % CMP_W;
+    var rx = 7 + rnd()*13;
+    cmpSrc.push({ x:gx, y:gy, rx:rx, ry:rx*(0.35+rnd()*0.4), rot:rnd()*3.14,
+      cr:h[0], cg:h[1], cb:h[2], peak:0.35+rnd()*0.55, rad:rx*3.4 });
+  }
+  /* the aligned source: sits almost behind the lens, so it wraps into an Einstein ring */
+  cmpSrc.push({ x:CMP_CX+7, y:CMP_CY-5, rx:13, ry:8, rot:0.6, cr:255, cg:222, cb:170, peak:0.95, rad:46 });
+  /* two near-caustic sources: they become giant arcs */
+  cmpSrc.push({ x:CMP_CX+47, y:CMP_CY+16, rx:11, ry:6, rot:0.3, cr:180, cg:205, cb:255, peak:0.85, rad:38 });
+  cmpSrc.push({ x:CMP_CX-38, y:CMP_CY+40, rx:10, ry:5.5, rot:1.1, cr:255, cg:205, cb:175, peak:0.8, rad:36 });
+  /* one very faint galaxy: only magnification lifts it clear of the background */
+  cmpSrc.push({ x:CMP_CX-58, y:CMP_CY-30, rx:8, ry:4.5, rot:0.9, cr:200, cg:215, cb:255, peak:0.22, rad:28 });
+  cmpSrc.forEach(function(o){ o.ca = Math.cos(o.rot); o.sa = Math.sin(o.rot); o.rad2 = o.rad*o.rad; });
+})();
+
+function renderCmpSide(target, lensed){
+  var tctx = target.getContext("2d");
+  var img = tctx.createImageData(CMP_W, CMP_H);
+  var data = img.data;
+  var tE = lensed ? parseFloat(document.getElementById("cmpTheta").value) : 0;
+  var el = 0.22;
+  for (var py=0; py<CMP_H; py++){
+    for (var px=0; px<CMP_W; px++){
+      var sx = px, sy = py;
+      if (tE > 0){
+        var tx = px - CMP_CX, ty = py - CMP_CY;
+        var ex = tx*(1 - el*0.5), ey = ty*(1 + el*0.5);
+        var r = Math.sqrt(ex*ex + ey*ey) + 0.0001;
+        sx = px - tE*ex/r; sy = py - tE*ey/r;
+      }
+      var R = 5, G = 7, B = 15;
+      for (var i=0;i<cmpSrc.length;i++){
+        var o = cmpSrc[i];
+        var dx = sx - o.x, dy = sy - o.y;
+        if (dx*dx + dy*dy > o.rad2) continue;
+        var gx = (dx*o.ca - dy*o.sa)/o.rx, gy = (dx*o.sa + dy*o.ca)/o.ry;
+        var g2 = gx*gx + gy*gy;
+        if (g2 > 5) continue;
+        var I = o.peak * Math.exp(-g2*1.35);
+        R += I*o.cr; G += I*o.cg; B += I*o.cb;
+      }
+      var idx = (py*CMP_W + px)*4;
+      data[idx]   = R > 255 ? 255 : R;
+      data[idx+1] = G > 255 ? 255 : G;
+      data[idx+2] = B > 255 ? 255 : B;
+      data[idx+3] = 255;
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+  /* the foreground lens galaxy itself: in front of the field, unlensed, in both views */
+  var grad = tctx.createRadialGradient(CMP_CX, CMP_CY, 0, CMP_CX, CMP_CY, 46);
+  grad.addColorStop(0, "rgba(255,205,120,0.85)");
+  grad.addColorStop(0.25, "rgba(240,170,80,0.38)");
+  grad.addColorStop(1, "rgba(240,170,80,0)");
+  tctx.fillStyle = grad;
+  tctx.fillRect(CMP_CX-46, CMP_CY-46, 92, 92);
+}
+
+function syncCmpButtons(){
+  var states = { cmpPlainBtn: cmpSplit === 1, cmpSplitBtn: cmpSplit > 0 && cmpSplit < 1, cmpLensBtn: cmpSplit === 0 };
+  for (var id in states) document.getElementById(id).setAttribute("aria-pressed", states[id] ? "true" : "false");
+}
+function drawCmp(){
+  cmpCtx.drawImage(cmpLens, 0, 0);
+  var sx = Math.round(cmpSplit * CMP_W);
+  if (sx > 0){
+    cmpCtx.save();
+    cmpCtx.beginPath(); cmpCtx.rect(0, 0, sx, CMP_H); cmpCtx.clip();
+    cmpCtx.drawImage(cmpPlain, 0, 0);
+    cmpCtx.restore();
+  }
+  if (sx > 0 && sx < CMP_W){
+    cmpCtx.strokeStyle = "rgba(255,255,255,0.9)"; cmpCtx.lineWidth = 2;
+    cmpCtx.beginPath(); cmpCtx.moveTo(sx, 0); cmpCtx.lineTo(sx, CMP_H); cmpCtx.stroke();
+    cmpCtx.fillStyle = "#0a101d";
+    cmpCtx.beginPath(); cmpCtx.arc(sx, CMP_H/2, 13, 0, 6.2832); cmpCtx.fill();
+    cmpCtx.strokeStyle = "#ffffff"; cmpCtx.lineWidth = 1.6;
+    cmpCtx.beginPath(); cmpCtx.arc(sx, CMP_H/2, 13, 0, 6.2832); cmpCtx.stroke();
+    cmpCtx.fillStyle = "#ffffff";
+    cmpCtx.beginPath();
+    cmpCtx.moveTo(sx-7, CMP_H/2); cmpCtx.lineTo(sx-2.5, CMP_H/2-4.5); cmpCtx.lineTo(sx-2.5, CMP_H/2+4.5); cmpCtx.closePath();
+    cmpCtx.moveTo(sx+7, CMP_H/2); cmpCtx.lineTo(sx+2.5, CMP_H/2-4.5); cmpCtx.lineTo(sx+2.5, CMP_H/2+4.5); cmpCtx.closePath();
+    cmpCtx.fill();
+  }
+  document.getElementById("cmpTagL").style.opacity = cmpSplit > 0.14 ? "1" : "0";
+  document.getElementById("cmpTagR").style.opacity = cmpSplit < 0.86 ? "1" : "0";
+  syncCmpButtons();
+}
+function setCmpSplit(f){
+  cmpSplit = Math.max(0, Math.min(1, f));
+  drawCmp();
+}
+var cmpDrag = false;
+function cmpPos(e){ var r = cmp.getBoundingClientRect(); return (e.clientX - r.left) / r.width; }
+cmp.addEventListener("pointerdown", function(e){ cmpDrag = true; cmp.setPointerCapture(e.pointerId); setCmpSplit(cmpPos(e)); });
+cmp.addEventListener("pointermove", function(e){ if (cmpDrag) setCmpSplit(cmpPos(e)); });
+cmp.addEventListener("pointerup", function(){ cmpDrag = false; });
+cmp.addEventListener("pointercancel", function(){ cmpDrag = false; });
+cmp.addEventListener("keydown", function(e){
+  if (e.key === "ArrowLeft"){ setCmpSplit(cmpSplit - 0.05); e.preventDefault(); }
+  if (e.key === "ArrowRight"){ setCmpSplit(cmpSplit + 0.05); e.preventDefault(); }
+});
+document.getElementById("cmpPlainBtn").addEventListener("click", function(){ setCmpSplit(1); });
+document.getElementById("cmpSplitBtn").addEventListener("click", function(){ setCmpSplit(0.5); });
+document.getElementById("cmpLensBtn").addEventListener("click", function(){ setCmpSplit(0); });
+var cmpThetaT = null;
+document.getElementById("cmpTheta").addEventListener("input", function(e){
+  document.getElementById("cmpThetaOut").textContent = "θE = " + e.target.value + " px";
+  if (cmpSplit === 0) setCmpSplit(0.5);
+  clearTimeout(cmpThetaT);
+  cmpThetaT = setTimeout(function(){ renderCmpSide(cmpLens, true); drawCmp(); }, 60);
+});
+
 /* ---------- boot ---------- */
 function boot(){
   DATA.forEach(function(d, i){ d._i = i; });
   fitCanvas();
   drawHist();
   renderSim();
+  document.getElementById("cmpThetaOut").textContent = "θE = " + document.getElementById("cmpTheta").value + " px";
+  renderCmpSide(cmpPlain, false);
+  renderCmpSide(cmpLens, true);
+  drawCmp();
   var start = null;
   DATA.forEach(function(d){ if (d[0].indexOf("Q2237+030") === 0) start = d; });
   select(start || DATA[0], false);
